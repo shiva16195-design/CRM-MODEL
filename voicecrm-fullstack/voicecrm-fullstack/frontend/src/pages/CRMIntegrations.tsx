@@ -1,0 +1,134 @@
+import React, { useEffect, useState } from 'react';
+import { Building2, CheckCircle2, Loader2, RefreshCcw } from 'lucide-react';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Card, CardBody } from '@/components/ui/primitives';
+import { Button } from '@/components/ui/primitives';
+import { Modal } from '@/components/ui/Modal';
+import { LoadingState } from '@/components/ui/States';
+import { formatRelativeTime, formatNumber } from '@/utils/format';
+import * as crmService from '@/services/crmService';
+import type { CRMConnection, CRMProvider } from '@/types';
+
+const PROVIDER_COLORS: Record<CRMProvider, string> = {
+  HubSpot: 'bg-orange-50 text-orange-600',
+  Salesforce: 'bg-info-50 text-info-600',
+  Zoho: 'bg-danger-50 text-danger-600',
+};
+
+export function CRMIntegrations() {
+  const [connections, setConnections] = useState<CRMConnection[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [connecting, setConnecting] = useState<CRMProvider | null>(null);
+  const [syncing, setSyncing] = useState<CRMProvider | null>(null);
+  const [modalProvider, setModalProvider] = useState<CRMProvider | null>(null);
+
+  function reload() {
+    crmService.listCrmConnections().then((res) => {
+      setConnections(res);
+      setLoading(false);
+    });
+  }
+
+  useEffect(() => {
+    reload();
+  }, []);
+
+  async function handleConnect(provider: CRMProvider) {
+    setConnecting(provider);
+    await crmService.connectCrm(provider);
+    setConnecting(null);
+    setModalProvider(null);
+    reload();
+  }
+
+  async function handleDisconnect(provider: CRMProvider) {
+    await crmService.disconnectCrm(provider);
+    reload();
+  }
+
+  async function handleSync(provider: CRMProvider) {
+    setSyncing(provider);
+    await crmService.syncCrm(provider);
+    setSyncing(null);
+    reload();
+  }
+
+  if (loading) return <LoadingState label="Loading integrations…" />;
+
+  return (
+    <div>
+      <PageHeader title="CRM Integrations" description="Sync leads, deals, and contacts between VoiceCRM AI and your CRM." />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {connections.map((conn) => (
+          <Card key={conn.id}>
+            <CardBody>
+              <div className="flex items-start justify-between">
+                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${PROVIDER_COLORS[conn.provider]}`}>
+                  <Building2 className="h-5 w-5" />
+                </div>
+                {conn.connected && (
+                  <span className="flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-1 text-xs font-medium text-success-600">
+                    <CheckCircle2 className="h-3 w-3" /> Connected
+                  </span>
+                )}
+              </div>
+              <p className="mt-3 font-display text-sm font-semibold text-ink-900">{conn.provider}</p>
+              <p className="mt-1 text-sm text-ink-500">{conn.description}</p>
+
+              {conn.connected ? (
+                <div className="mt-4 space-y-3">
+                  <div className="rounded-lg bg-ink-50 px-3 py-2 text-xs text-ink-500">
+                    Last synced {conn.lastSyncedAt ? formatRelativeTime(conn.lastSyncedAt) : 'never'}
+                    {conn.recordsSynced && <> · {formatNumber(conn.recordsSynced)} records</>}
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" className="flex-1" onClick={() => handleSync(conn.provider)} disabled={syncing === conn.provider}>
+                      {syncing === conn.provider ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCcw className="h-3.5 w-3.5" />}
+                      Sync Now
+                    </Button>
+                    <Button variant="ghost" size="sm" className="flex-1" onClick={() => handleDisconnect(conn.provider)}>
+                      Disconnect
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button className="mt-4 w-full" size="sm" onClick={() => setModalProvider(conn.provider)}>
+                  Connect
+                </Button>
+              )}
+            </CardBody>
+          </Card>
+        ))}
+      </div>
+
+      <Modal
+        open={!!modalProvider}
+        onClose={() => setModalProvider(null)}
+        title={`Connect ${modalProvider}`}
+        description="This is a mock connection flow — no real OAuth is performed."
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setModalProvider(null)}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={() => modalProvider && handleConnect(modalProvider)} loading={connecting === modalProvider}>
+              Authorize &amp; Connect
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm text-ink-600">
+          <p>VoiceCRM AI is requesting access to:</p>
+          <ul className="space-y-1.5">
+            {['Read contacts and leads', 'Read and update deal stages', 'Create notes and tasks'].map((perm) => (
+              <li key={perm} className="flex items-center gap-2">
+                <CheckCircle2 className="h-3.5 w-3.5 text-success-500" /> {perm}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Modal>
+    </div>
+  );
+}
