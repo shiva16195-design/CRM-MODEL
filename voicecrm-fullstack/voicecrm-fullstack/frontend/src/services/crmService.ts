@@ -20,3 +20,14 @@ export async function disconnectCrm(provider: CRMProvider): Promise<CRMConnectio
 export async function syncCrm(provider: CRMProvider): Promise<CRMConnection> {
   return apiFetch<CRMConnection>(`/crm/${provider}/sync`, { method: 'POST' });
 }
+
+export async function configureSupabase(projectUrl: string, apiKey: string): Promise<{ connected: boolean; projectUrl: string; message: string }> {
+  return apiFetch('/crm/supabase/config', {
+    method: 'POST',
+    body: { projectUrl, apiKey },
+  });
+}
+
+export async function testSupabase(): Promise<{ connected: boolean; message: string }> {
+  return apiFetch('/crm/supabase/test', { method: 'POST' });
+}

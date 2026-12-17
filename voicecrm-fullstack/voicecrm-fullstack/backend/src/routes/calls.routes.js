@@ -3,6 +3,17 @@ const asyncHandler = require('../utils/asyncHandler');
 const { ApiError } = require('../utils/helpers');
 const store = require('../data/store');
 const llm = require('../utils/llm');
+const supabaseConfig = require('../config/supabase');
+
+function mapCall(c) {
+  return {
+    id: c.id, customerId: c.customer_id || '', customerName: c.customer_name || '',
+    agentId: c.agent_id || '', agentName: c.agent_name || '', campaignId: c.campaign_id || undefined,
+    campaignName: c.campaign_name || undefined, date: c.date, durationSec: c.duration_sec || 0,
+    status: c.status, intent: c.intent, sentiment: c.sentiment,
+    transcript: c.transcript || [], analysis: c.analysis || {},
+  };
+}
 
 const router = express.Router();
 
@@ -11,6 +22,12 @@ router.get(
   '/recent',
   asyncHandler(async (req, res) => {
     const limit = Number(req.query.limit) || 6;
+    if (supabaseConfig.isConfigured()) {
+      const { data, error } = await supabaseConfig.supabase
+        .from('calls').select('*').order('date', { ascending: false }).limit(limit);
+      if (error) throw new ApiError(error.message, 502);
+      return res.json((data || []).map(mapCall));
+    }
     const sorted = [...store.calls].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     res.json(sorted.slice(0, limit));
   })
@@ -21,6 +38,18 @@ router.get(
   '/',
   asyncHandler(async (req, res) => {
     const { search, status, intent, sentiment, campaignId, agentId } = req.query;
+    if (supabaseConfig.isConfigured()) {
+      let query = supabaseConfig.supabase.from('calls').select('*').order('date', { ascending: false });
+      if (search) query = query.or(`customer_name.ilike.%${search}%,agent_name.ilike.%${search}%`);
+      if (status && status !== 'All') query = query.eq('status', status);
+      if (intent && intent !== 'All') query = query.eq('intent', intent);
+      if (sentiment && sentiment !== 'All') query = query.eq('sentiment', sentiment);
+      if (campaignId && campaignId !== 'All') query = query.eq('campaign_id', campaignId);
+      if (agentId && agentId !== 'All') query = query.eq('agent_id', agentId);
+      const { data, error } = await query;
+      if (error) throw new ApiError(error.message, 502);
+      return res.json((data || []).map(mapCall));
+    }
     let results = [...store.calls].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     if (search) {
@@ -41,6 +70,16 @@ router.get(
 router.get(
   '/:id',
   asyncHandler(async (req, res) => {
+    if (supabaseConfig.isConfigured()) {
+      const { data, error } = await supabaseConfig.supabase
+        .from('calls')
+        .select('*')
+        .eq('id', req.params.id)
+        .maybeSingle();
+      if (error) throw new ApiError(error.message, 502);
+      if (!data) throw new ApiError('Call not found.', 404);
+      return res.json(mapCall(data));
+    }
     const found = store.calls.find((c) => c.id === req.params.id);
     if (!found) throw new ApiError('Call not found.', 404);
     res.json(found);

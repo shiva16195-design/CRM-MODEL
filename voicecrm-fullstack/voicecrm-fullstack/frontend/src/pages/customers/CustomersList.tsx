@@ -11,7 +11,10 @@ import { Modal } from '@/components/ui/Modal';
 import { useDebounce } from '@/hooks/useDebounce';
 import { formatDate } from '@/utils/format';
 import * as customerService from '@/services/customerService';
+import * as agentService from '@/services/agentService';
+import * as XLSX from 'xlsx';
 import type { Customer, LeadStatus } from '@/types';
+import type { AIAgent } from '@/types';
 
 const STATUS_OPTIONS: (LeadStatus | 'All')[] = ['All', 'New', 'Contacted', 'Interested', 'Qualified', 'Not Interested', 'Converted', 'Follow-up'];
 const INTENT_OPTIONS = ['All', 'Interested', 'Not Interested', 'Pricing', 'Support', 'Callback', 'Appointment', 'Unknown'];
@@ -37,6 +40,15 @@ export function CustomersList() {
   const [customerEmail, setCustomerEmail] = useState('');
   const [customerCompany, setCustomerCompany] = useState('');
   const [savingCustomer, setSavingCustomer] = useState(false);
+  const [agents, setAgents] = useState<AIAgent[]>([]);
+  const [importAgentId, setImportAgentId] = useState('');
+  const [importRows, setImportRows] = useState<customerService.CustomerImportRow[]>([]);
+  const [importFileName, setImportFileName] = useState('');
+  const [importMimeType, setImportMimeType] = useState('');
+  const [importFileSize, setImportFileSize] = useState(0);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
 
   async function handleAddCustomer() {
     if (!customerName.trim() || savingCustomer) return;
@@ -56,6 +68,83 @@ export function CustomersList() {
       setAddOpen(false);
     } finally {
       setSavingCustomer(false);
+    }
+  }
+
+  useEffect(() => {
+    agentService.listAgents()
+      .then(setAgents)
+      .catch(() => setAgents([]));
+  }, []);
+
+  function normalizeImportRow(raw: Record<string, unknown>): customerService.CustomerImportRow {
+    const get = (...keys: string[]) => {
+      for (const key of keys) {
+        const match = Object.entries(raw).find(([name]) => name.trim().toLowerCase() === key);
+        if (match) return String(match[1] ?? '').trim();
+      }
+      return '';
+    };
+    return {
+      name: get('name', 'full name', 'customer', 'customer name'),
+      company: get('company', 'company name', 'organization'),
+      phone: get('phone', 'phone number', 'mobile'),
+      email: get('email', 'email address'),
+      location: get('location', 'city', 'address'),
+      status: get('status', 'lead status') || 'New',
+      intent: get('intent') || 'Unknown',
+      sentiment: get('sentiment') || 'Neutral',
+    };
+  }
+
+  async function handleImportFile(file: File) {
+    setImportError('');
+    setImportRows([]);
+    setImportFileName(file.name);
+    setImportMimeType(file.type);
+    setImportFileSize(file.size);
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array' });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!sheet) throw new Error('The selected file does not contain a worksheet.');
+      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
+      setImportRows(rawRows.map(normalizeImportRow));
+      if (rawRows.length === 0) setImportError('No rows were found in the uploaded file.');
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Unable to read the uploaded file.');
+    }
+  }
+
+  async function handleStartImport() {
+    if (!importAgentId) {
+      setImportError('Select an AI agent for the imported records.');
+      return;
+    }
+    if (importRows.length === 0) {
+      setImportError('Choose a CSV or Excel file first.');
+      return;
+    }
+    setImporting(true);
+    setImportError('');
+    try {
+      const result = await customerService.importCustomers({
+        fileName: importFileName,
+        mimeType: importMimeType,
+        fileSize: importFileSize,
+        agentId: importAgentId,
+        rows: importRows,
+      });
+      setImportOpen(false);
+      setImportRows([]);
+      setImportFileName('');
+      setImportAgentId('');
+      customerService.listCustomers({}).then(setCustomers);
+      setActionMessage(`${result.imported} customers imported; ${result.rejected} rejected.`);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Unable to import customers.');
+    } finally {
+      setImporting(false);
     }
   }
 
@@ -129,6 +218,10 @@ export function CustomersList() {
         }
       />
 
+      {actionMessage && (
+        <p className="mb-4 rounded-lg bg-success-50 px-3 py-2 text-sm text-success-600">{actionMessage}</p>
+      )}
+
       <Card>
         <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 p-4">
           <SearchBar value={search} onChange={setSearch} placeholder="Search customers…" className="w-full sm:w-64" />
@@ -191,18 +284,47 @@ export function CustomersList() {
         open={importOpen}
         onClose={() => setImportOpen(false)}
         title="Import customers"
-        description="Upload a CSV to bulk-import leads."
+        description="Upload a CSV or Excel file and assign every valid row to an AI agent."
         footer={
           <>
             <Button variant="outline" size="sm" onClick={() => setImportOpen(false)}>Cancel</Button>
-            <Button size="sm" onClick={() => setImportOpen(false)}>Start import</Button>
+            <Button size="sm" onClick={handleStartImport} loading={importing} disabled={importRows.length === 0 || !importAgentId}>
+              Start import
+            </Button>
           </>
         }
       >
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-200 px-6 py-10 text-center">
-          <Upload className="h-6 w-6 text-ink-400" />
-          <p className="text-sm font-medium text-ink-700">Drag and drop a CSV file</p>
-          <p className="text-xs text-ink-400">or click to browse from your computer</p>
+        <div className="space-y-4">
+          <label className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-ink-200 px-6 py-10 text-center cursor-pointer">
+            <Upload className="h-6 w-6 text-ink-400" />
+            <p className="text-sm font-medium text-ink-700">{importFileName || 'Choose a CSV or Excel file'}</p>
+            <p className="text-xs text-ink-400">.csv, .xls, or .xlsx</p>
+            <input
+              type="file"
+              accept=".csv,.xls,.xlsx,text/csv"
+              className="hidden"
+              onChange={(e) => e.target.files?.[0] && handleImportFile(e.target.files[0])}
+            />
+          </label>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-ink-700">Assign to AI agent</label>
+            <select
+              value={importAgentId}
+              onChange={(e) => setImportAgentId(e.target.value)}
+              className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm"
+            >
+              <option value="">Select an agent</option>
+              {agents.map((agent) => (
+                <option key={agent.id} value={agent.id}>{agent.name} — {agent.type}</option>
+              ))}
+            </select>
+          </div>
+          {importRows.length > 0 && (
+            <p className="text-xs text-ink-500">{importRows.length} valid rows ready to import.</p>
+          )}
+          {importError && (
+            <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-600">{importError}</p>
+          )}
         </div>
       </Modal>
     </div>

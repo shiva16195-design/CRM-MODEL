@@ -55,6 +55,7 @@ export interface Customer {
   sentiment: Sentiment;
   campaignId?: string;
   campaignName?: string;
+  assignedAgentId?: string;
   lastContacted?: string; // ISO date
   nextFollowUp?: string; // ISO date
   source: 'HubSpot' | 'Salesforce' | 'Zoho' | 'Manual Import' | 'Manual';
@@ -205,7 +206,7 @@ export interface FollowUp {
   status: FollowUpStatus;
 }
 
-export type CRMProvider = 'HubSpot' | 'Salesforce' | 'Zoho';
+export type CRMProvider = 'HubSpot' | 'Salesforce' | 'Zoho' | 'Supabase';
 
 export interface CRMConnection {
   id: string;

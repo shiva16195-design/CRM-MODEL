@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Bot, Building2, Languages, Megaphone, PhoneCall, Target, TrendingUp, Users } from 'lucide-react';
 import type { AIAgent, Campaign, Customer } from '@/types';
-import { Card } from '@/components/ui/primitives';
+import { Button, Card } from '@/components/ui/primitives';
 import { StatusBadge, LeadScorePill } from '@/components/ui/StatusBadge';
 import { formatDate, formatNumber, formatPercent } from '@/utils/format';
 import { Avatar } from '@/components/ui/primitives';
@@ -32,7 +32,19 @@ export function CustomerCard({ customer }: { customer: Customer }) {
   );
 }
 
-export function AgentCard({ agent }: { agent: AIAgent }) {
+export function AgentCard({
+  agent,
+  onView,
+  onEdit,
+  onToggleStatus,
+  onDelete,
+}: {
+  agent: AIAgent;
+  onView?: (agent: AIAgent) => void;
+  onEdit?: (agent: AIAgent) => void;
+  onToggleStatus?: (agent: AIAgent) => void;
+  onDelete?: (agent: AIAgent) => void;
+}) {
   return (
     <Card className="flex flex-col p-5">
       <div className="flex items-start justify-between">
@@ -60,9 +72,19 @@ export function AgentCard({ agent }: { agent: AIAgent }) {
       </div>
       <div className="mt-3 flex items-center justify-between text-xs text-ink-500">
         <span className="flex items-center gap-1">
-          <Languages className="h-3.5 w-3.5" /> {agent.languages.join(', ')}
+          <Languages className="h-3.5 w-3.5" /> {agent.languages.join(', ') || 'No languages'}
         </span>
         <span>Created {formatDate(agent.createdAt)}</span>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-ink-100 pt-3">
+        <Button variant="outline" size="sm" onClick={() => onView?.(agent)}>View</Button>
+        <Button variant="ghost" size="sm" onClick={() => onEdit?.(agent)}>Edit</Button>
+        <Button variant="ghost" size="sm" onClick={() => onToggleStatus?.(agent)}>
+          {agent.status === 'Active' ? 'Pause' : 'Activate'}
+        </Button>
+        <Button variant="ghost" size="sm" className="ml-auto text-danger-600" onClick={() => onDelete?.(agent)}>
+          Delete
+        </Button>
       </div>
     </Card>
   );

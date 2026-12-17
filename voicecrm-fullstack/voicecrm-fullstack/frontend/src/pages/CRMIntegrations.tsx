@@ -13,6 +13,7 @@ const PROVIDER_COLORS: Record<CRMProvider, string> = {
   HubSpot: 'bg-orange-50 text-orange-600',
   Salesforce: 'bg-info-50 text-info-600',
   Zoho: 'bg-danger-50 text-danger-600',
+  Supabase: 'bg-success-50 text-success-600',
 };
 
 export function CRMIntegrations() {
@@ -22,6 +23,10 @@ export function CRMIntegrations() {
   const [connecting, setConnecting] = useState<CRMProvider | null>(null);
   const [syncing, setSyncing] = useState<CRMProvider | null>(null);
   const [modalProvider, setModalProvider] = useState<CRMProvider | null>(null);
+  const [supabaseProjectUrl, setSupabaseProjectUrl] = useState('');
+  const [supabaseApiKey, setSupabaseApiKey] = useState('');
+  const [testingSupabase, setTestingSupabase] = useState(false);
+  const [supabaseMessage, setSupabaseMessage] = useState('');
 
   function reload() {
     setLoading(true);
@@ -38,6 +43,20 @@ export function CRMIntegrations() {
   }, []);
 
   async function handleConnect(provider: CRMProvider) {
+    if (provider === 'Supabase') {
+      setConnecting(provider);
+      try {
+        const result = await crmService.configureSupabase(supabaseProjectUrl, supabaseApiKey);
+        setSupabaseMessage(result.message);
+        setModalProvider(null);
+        reload();
+      } catch (err) {
+        setSupabaseMessage(err instanceof Error ? err.message : 'Unable to connect to Supabase.');
+      } finally {
+        setConnecting(null);
+      }
+      return;
+    }
     setConnecting(provider);
     try {
       await crmService.connectCrm(provider);
@@ -47,6 +66,19 @@ export function CRMIntegrations() {
       setError(true);
     } finally {
       setConnecting(null);
+    }
+  }
+
+  async function handleTestSupabase() {
+    setTestingSupabase(true);
+    setSupabaseMessage('');
+    try {
+      const result = await crmService.testSupabase();
+      setSupabaseMessage(result.message);
+    } catch (err) {
+      setSupabaseMessage(err instanceof Error ? err.message : 'Supabase connection test failed.');
+    } finally {
+      setTestingSupabase(false);
     }
   }
 
@@ -141,21 +173,51 @@ export function CRMIntegrations() {
               Cancel
             </Button>
             <Button size="sm" onClick={() => modalProvider && handleConnect(modalProvider)} loading={connecting === modalProvider}>
-              Authorize &amp; Connect
+              {modalProvider === 'Supabase' ? 'Connect Supabase' : 'Authorize & Connect'}
             </Button>
           </>
         }
       >
-        <div className="space-y-3 text-sm text-ink-600">
-          <p>VoiceCRM AI is requesting access to:</p>
-          <ul className="space-y-1.5">
-            {['Read contacts and leads', 'Read and update deal stages', 'Create notes and tasks'].map((perm) => (
-              <li key={perm} className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 text-success-500" /> {perm}
-              </li>
-            ))}
-          </ul>
-        </div>
+        {modalProvider === 'Supabase' ? (
+          <div className="space-y-3 text-sm text-ink-600">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-ink-700">Project URL</label>
+              <input
+                value={supabaseProjectUrl}
+                onChange={(e) => setSupabaseProjectUrl(e.target.value)}
+                placeholder="https://your-project.supabase.co"
+                className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-ink-700">API key</label>
+              <input
+                type="password"
+                value={supabaseApiKey}
+                onChange={(e) => setSupabaseApiKey(e.target.value)}
+                placeholder="Enter the Supabase server API key"
+                className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={handleTestSupabase} loading={testingSupabase}>
+                Test Connection
+              </Button>
+              {supabaseMessage && <span className="text-xs text-ink-500">{supabaseMessage}</span>}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3 text-sm text-ink-600">
+            <p>VoiceCRM AI is requesting access to:</p>
+            <ul className="space-y-1.5">
+              {['Read contacts and leads', 'Read and update deal stages', 'Create notes and tasks'].map((perm) => (
+                <li key={perm} className="flex items-center gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success-500" /> {perm}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Modal>
     </div>
   );
