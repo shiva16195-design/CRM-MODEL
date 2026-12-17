@@ -23,6 +23,7 @@ export function CustomersList() {
   const navigate = useNavigate();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 250);
   const [status, setStatus] = useState<string>('All');
@@ -31,16 +32,47 @@ export function CustomersList() {
   const [page, setPage] = useState(1);
   const [addOpen, setAddOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerCompany, setCustomerCompany] = useState('');
+  const [savingCustomer, setSavingCustomer] = useState(false);
+
+  async function handleAddCustomer() {
+    if (!customerName.trim() || savingCustomer) return;
+    setSavingCustomer(true);
+    try {
+      const created = await customerService.createCustomer({
+        name: customerName.trim(),
+        phone: customerPhone.trim(),
+        email: customerEmail.trim(),
+        company: customerCompany.trim(),
+      });
+      setCustomers((current) => [created, ...current]);
+      setCustomerName('');
+      setCustomerPhone('');
+      setCustomerEmail('');
+      setCustomerCompany('');
+      setAddOpen(false);
+    } finally {
+      setSavingCustomer(false);
+    }
+  }
 
   useEffect(() => {
     setLoading(true);
+    let active = true;
     customerService
       .listCustomers({ search: debouncedSearch, status: status as LeadStatus | 'All', intent, sentiment })
       .then((res) => {
+        if (!active) return;
         setCustomers(res);
-        setLoading(false);
+        setError(false);
         setPage(1);
-      });
+      })
+      .catch(() => active && setError(true))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
   }, [debouncedSearch, status, intent, sentiment]);
 
   const paged = useMemo(() => customers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [customers, page]);
@@ -111,6 +143,7 @@ export function CustomersList() {
           rows={paged}
           rowKey={(c) => c.id}
           isLoading={loading}
+          error={error}
           emptyTitle="No customers found"
           emptyDescription="Try adjusting your filters, or add a new customer to get started."
           onRowClick={(c) => navigate(`/customers/${c.id}`)}
@@ -126,28 +159,30 @@ export function CustomersList() {
         footer={
           <>
             <Button variant="outline" size="sm" onClick={() => setAddOpen(false)}>Cancel</Button>
-            <Button size="sm" onClick={() => setAddOpen(false)}>Save customer</Button>
+            <Button size="sm" onClick={handleAddCustomer} disabled={savingCustomer || !customerName.trim()}>
+              {savingCustomer ? 'Saving…' : 'Save customer'}
+            </Button>
           </>
         }
       >
         <div className="space-y-3">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-ink-700">Full name</label>
-            <input className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-signal-400" placeholder="Arun Kumar" />
+            <input value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-signal-400" placeholder="Enter full name" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-ink-700">Phone</label>
-              <input className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-signal-400" placeholder="+91 98765 43210" />
+              <input value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-signal-400" placeholder="Enter phone number" />
             </div>
             <div>
               <label className="mb-1.5 block text-sm font-medium text-ink-700">Email</label>
-              <input className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-signal-400" placeholder="arun@company.com" />
+              <input value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-signal-400" placeholder="Enter email address" />
             </div>
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-ink-700">Company</label>
-            <input className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-signal-400" placeholder="Company name" />
+            <input value={customerCompany} onChange={(e) => setCustomerCompany(e.target.value)} className="w-full rounded-lg border border-ink-200 px-3 py-2 text-sm focus:border-signal-400" placeholder="Enter company name" />
           </div>
         </div>
       </Modal>

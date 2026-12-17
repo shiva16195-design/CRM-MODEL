@@ -19,13 +19,19 @@ function isSameDay(iso: string) {
 export function FollowUps() {
   const [followUps, setFollowUps] = useState<FollowUp[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
 
   function reload() {
     setLoading(true);
-    followUpService.listFollowUps().then((res) => {
-      setFollowUps(res);
-      setLoading(false);
-    });
+    setError(false);
+    followUpService
+      .listFollowUps()
+      .then((res) => {
+        setFollowUps(res);
+        setError(false);
+      })
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
   }
 
   useEffect(() => {
@@ -103,7 +109,7 @@ export function FollowUps() {
             </p>
             <span className="text-xs text-ink-400">{dueToday.length} follow-ups</span>
           </CardHeader>
-          <DataTable columns={columns(true)} rows={dueToday} rowKey={(f) => f.id} isLoading={loading} emptyTitle="Nothing due today" />
+          <DataTable columns={columns(true)} rows={dueToday} rowKey={(f) => f.id} isLoading={loading} error={error} emptyTitle="Nothing due today" />
         </Card>
 
         <Card>
@@ -111,7 +117,7 @@ export function FollowUps() {
             <p className="font-display text-sm font-semibold text-ink-800">Upcoming</p>
             <span className="text-xs text-ink-400">{upcoming.length} follow-ups</span>
           </CardHeader>
-          <DataTable columns={columns(true)} rows={upcoming} rowKey={(f) => f.id} isLoading={loading} emptyTitle="No upcoming follow-ups" />
+          <DataTable columns={columns(true)} rows={upcoming} rowKey={(f) => f.id} isLoading={loading} error={error} emptyTitle="No upcoming follow-ups" />
         </Card>
 
         <Card>
@@ -119,7 +125,7 @@ export function FollowUps() {
             <p className="font-display text-sm font-semibold text-ink-800">Completed</p>
             <span className="text-xs text-ink-400">{completed.length} follow-ups</span>
           </CardHeader>
-          <DataTable columns={columns(false)} rows={completed} rowKey={(f) => f.id} isLoading={loading} emptyTitle="No completed follow-ups yet" />
+          <DataTable columns={columns(false)} rows={completed} rowKey={(f) => f.id} isLoading={loading} error={error} emptyTitle="No completed follow-ups yet" />
         </Card>
       </div>
     </div>

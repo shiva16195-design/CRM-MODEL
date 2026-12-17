@@ -26,9 +26,7 @@ export async function listRecentCalls(limit = 6): Promise<Call[]> {
 }
 
 // POST /calls/:id/reanalyze
-// Re-runs AI analysis on the call's transcript. Uses a real LLM (OpenRouter
-// free tier) when the backend is configured for it, otherwise falls back to
-// the built-in simulator — either way this always returns a fresh analysis.
-export async function reanalyzeCall(id: string): Promise<Call & { analysisSource: 'llm' | 'simulated' }> {
+// Re-runs AI analysis on the call transcript through the configured provider.
+export async function reanalyzeCall(id: string): Promise<Call & { analysisSource: 'llm' }> {
   return apiFetch(`/calls/${id}/reanalyze`, { method: 'POST' });
 }

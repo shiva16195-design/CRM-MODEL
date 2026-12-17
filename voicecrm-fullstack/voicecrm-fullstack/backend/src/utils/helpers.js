@@ -18,10 +18,6 @@ function daysFromNow(n) {
   return d.toISOString();
 }
 
-function pick(arr) {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
 class ApiError extends Error {
   constructor(message, status = 400) {
     super(message);
@@ -29,4 +25,4 @@ class ApiError extends Error {
   }
 }
 
-module.exports = { nextId, daysAgo, daysFromNow, pick, ApiError };
+module.exports = { nextId, daysAgo, daysFromNow, ApiError };

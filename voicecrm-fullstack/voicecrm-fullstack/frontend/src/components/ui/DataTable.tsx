@@ -15,6 +15,7 @@ interface DataTableProps<T> {
   rows: T[];
   rowKey: (row: T) => string;
   isLoading?: boolean;
+  error?: boolean;
   emptyTitle?: string;
   emptyDescription?: string;
   onRowClick?: (row: T) => void;
@@ -25,11 +26,13 @@ export function DataTable<T>({
   rows,
   rowKey,
   isLoading,
+  error,
   emptyTitle = 'No results found',
   emptyDescription,
   onRowClick,
 }: DataTableProps<T>) {
   if (isLoading) return <LoadingState label="Loading data…" />;
+  if (error) return <EmptyState title="Unable to load data" description="The server did not complete this request." />;
   if (rows.length === 0) return <EmptyState title={emptyTitle} description={emptyDescription} />;
 
   return (

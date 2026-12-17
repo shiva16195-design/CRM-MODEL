@@ -55,7 +55,7 @@ export function Signup() {
           <input
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            placeholder="Priya Sharma"
+            placeholder="Enter your full name"
             className="w-full rounded-lg border border-ink-200 px-3.5 py-2.5 text-sm focus:border-signal-400"
           />
         </div>
@@ -65,7 +65,7 @@ export function Signup() {
           <input
             value={companyName}
             onChange={(e) => setCompanyName(e.target.value)}
-            placeholder="Bluepeak Retail"
+            placeholder="Enter company name"
             className="w-full rounded-lg border border-ink-200 px-3.5 py-2.5 text-sm focus:border-signal-400"
           />
         </div>

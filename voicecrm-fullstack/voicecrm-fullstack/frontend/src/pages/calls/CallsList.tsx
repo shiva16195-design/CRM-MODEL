@@ -21,6 +21,7 @@ export function CallsList() {
   const navigate = useNavigate();
   const [calls, setCalls] = useState<Call[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('All');
   const [intent, setIntent] = useState('All');
@@ -29,11 +30,18 @@ export function CallsList() {
 
   useEffect(() => {
     setLoading(true);
-    callService.listCalls({ search, status, intent, sentiment }).then((res) => {
-      setCalls(res);
-      setLoading(false);
-      setPage(1);
-    });
+    let active = true;
+    callService
+      .listCalls({ search, status, intent, sentiment })
+      .then((res) => {
+        if (!active) return;
+        setCalls(res);
+        setError(false);
+        setPage(1);
+      })
+      .catch(() => active && setError(true))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
   }, [search, status, intent, sentiment]);
 
   const pageCount = Math.max(1, Math.ceil(calls.length / PAGE_SIZE));
@@ -66,6 +74,7 @@ export function CallsList() {
           rows={pageRows}
           rowKey={(c) => c.id}
           isLoading={loading}
+          error={error}
           emptyTitle="No calls found"
           emptyDescription="Try adjusting your filters or search terms."
           onRowClick={(c) => navigate(`/calls/${c.id}`)}

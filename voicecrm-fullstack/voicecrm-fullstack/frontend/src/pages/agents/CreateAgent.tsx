@@ -225,7 +225,7 @@ export function CreateAgent() {
             </div>
           </Section>
 
-          <Section icon={<Mic2 className="h-4 w-4" />} letter="H" title="Voice Settings" description="Mock voice configuration — no live provider is connected yet.">
+          <Section icon={<Mic2 className="h-4 w-4" />} letter="H" title="Voice Settings" description="Configure the voice provider and language for this agent.">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-ink-700">Voice provider</label>

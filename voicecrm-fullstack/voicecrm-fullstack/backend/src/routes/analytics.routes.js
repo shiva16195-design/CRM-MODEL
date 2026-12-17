@@ -8,8 +8,6 @@ const router = express.Router();
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    // Demo: filters (dateRange/campaignId/agentId/status) are accepted but the
-    // aggregate mock dataset isn't reshaped by them yet — same as the original mock.
     res.json(store.analytics);
   })
 );

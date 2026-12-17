@@ -10,10 +10,12 @@ import { Modal } from '@/components/ui/Modal';
 import { formatDate, formatDateTime } from '@/utils/format';
 import * as customerService from '@/services/customerService';
 import * as callService from '@/services/callService';
+import { useAuth } from '@/hooks/useAuth';
 import type { Customer, Call } from '@/types';
 
 export function CustomerDetail() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [calls, setCalls] = useState<Call[]>([]);
@@ -46,7 +48,7 @@ export function CustomerDetail() {
 
   async function handleAddNote() {
     if (!noteText.trim() || !customer) return;
-    await customerService.addCustomerNote(customer.id, noteText.trim(), 'Priya Sharma');
+    await customerService.addCustomerNote(customer.id, noteText.trim(), user?.fullName || 'User');
     setNoteText('');
     setNoteOpen(false);
     load();

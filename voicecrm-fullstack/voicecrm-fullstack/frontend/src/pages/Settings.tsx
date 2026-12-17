@@ -17,7 +17,6 @@ import { DataTable, type Column } from '@/components/ui/DataTable';
 import { Modal } from '@/components/ui/Modal';
 import { cn } from '@/utils/cn';
 import { useAuth } from '@/hooks/useAuth';
-import { currentCompany } from '@/data/mockData';
 import * as teamService from '@/services/teamService';
 import type { Role, TeamMember } from '@/types';
 
@@ -72,7 +71,12 @@ export function Settings() {
   const [inviteRole, setInviteRole] = useState<Role>('Agent');
 
   useEffect(() => {
-    teamService.listTeamMembers().then(setTeam);
+    let active = true;
+    teamService
+      .listTeamMembers()
+      .then((members) => active && setTeam(members))
+      .catch(() => active && setTeam([]));
+    return () => { active = false; };
   }, []);
 
   async function handleInvite() {
@@ -163,13 +167,13 @@ export function Settings() {
               </CardHeader>
               <CardBody className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <LabeledInput label="Company name" defaultValue={currentCompany.name} />
-                  <LabeledInput label="Industry" defaultValue={currentCompany.industry} />
-                  <LabeledInput label="Timezone" defaultValue={currentCompany.timezone} />
+                  <LabeledInput label="Company name" />
+                  <LabeledInput label="Industry" />
+                  <LabeledInput label="Timezone" />
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-ink-700">Plan</label>
                     <StatusBadge status="Active" className="mt-1" />
-                    <span className="ml-2 text-sm text-ink-600">{currentCompany.plan} plan</span>
+                    <span className="ml-2 text-sm text-ink-600">No plan selected</span>
                   </div>
                 </div>
                 <div className="flex justify-end">

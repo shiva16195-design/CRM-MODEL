@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody, CardHeader } from '@/components/ui/primitives';
 import { StatCard } from '@/components/ui/StatCard';
 import { FilterDropdown } from '@/components/ui/SearchBar';
-import { LoadingState } from '@/components/ui/States';
+import { EmptyState } from '@/components/ui/States';
 import {
   CallsOverTimeChart,
   DistributionDonut,
@@ -21,29 +21,42 @@ const DATE_RANGES = ['Last 7 days', 'Last 14 days', 'Last 30 days', 'Last 90 day
 const CALL_STATUSES = ['All', 'Completed', 'Failed', 'No Answer', 'Busy', 'Transferred'];
 
 export function Analytics() {
-  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [data, setData] = useState<AnalyticsData>({
+    totalCalls: 0,
+    successfulCalls: 0,
+    interestedLeads: 0,
+    conversionRate: 0,
+    avgCallDurationSec: 0,
+    humanTransferRate: 0,
+    followUpRate: 0,
+    callsOverTime: [],
+    intentDistribution: [],
+    sentimentDistribution: [],
+    campaignPerformance: [],
+    agentPerformance: [],
+    leadScoreDistribution: [],
+  });
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [agents, setAgents] = useState<AIAgent[]>([]);
   const [dateRange, setDateRange] = useState('Last 14 days');
   const [campaignFilter, setCampaignFilter] = useState('All');
   const [agentFilter, setAgentFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([
+    let active = true;
+    Promise.allSettled([
       analyticsService.getAnalytics({ dateRange, campaignId: campaignFilter, agentId: agentFilter, status: statusFilter }),
       campaignService.listCampaigns(),
       agentService.listAgents(),
-    ]).then(([a, c, ag]) => {
-      setData(a);
-      setCampaigns(c);
-      setAgents(ag);
-      setLoading(false);
+    ]).then((results) => {
+      if (!active) return;
+      if (results[0].status === 'fulfilled') setData(results[0].value);
+      if (results[1].status === 'fulfilled') setCampaigns(results[1].value);
+      if (results[2].status === 'fulfilled') setAgents(results[2].value);
     });
+    return () => { active = false; };
   }, [dateRange, campaignFilter, agentFilter, statusFilter]);
-
-  if (loading || !data) return <LoadingState label="Crunching your analytics…" />;
 
   return (
     <div>
@@ -75,7 +88,11 @@ export function Analytics() {
             <p className="font-display text-sm font-semibold text-ink-800">Calls over time</p>
           </CardHeader>
           <CardBody>
-            <CallsOverTimeChart data={data.callsOverTime} />
+            {data.callsOverTime.length > 0 ? (
+              <CallsOverTimeChart data={data.callsOverTime} />
+            ) : (
+              <EmptyState title="No call activity" description="Call trends will appear when activity is recorded." />
+            )}
           </CardBody>
         </Card>
         <Card>
@@ -83,7 +100,11 @@ export function Analytics() {
             <p className="font-display text-sm font-semibold text-ink-800">Sentiment distribution</p>
           </CardHeader>
           <CardBody>
-            <DistributionDonut data={data.sentimentDistribution} />
+            {data.sentimentDistribution.length > 0 ? (
+              <DistributionDonut data={data.sentimentDistribution} />
+            ) : (
+              <EmptyState title="No sentiment data" description="Sentiment insights will appear after calls are recorded." />
+            )}
           </CardBody>
         </Card>
       </div>
@@ -94,7 +115,11 @@ export function Analytics() {
             <p className="font-display text-sm font-semibold text-ink-800">Intent distribution</p>
           </CardHeader>
           <CardBody>
-            <SimpleBarChart data={data.intentDistribution} />
+            {data.intentDistribution.length > 0 ? (
+              <SimpleBarChart data={data.intentDistribution} />
+            ) : (
+              <EmptyState title="No intent data" description="Lead intent insights will appear after calls are recorded." />
+            )}
           </CardBody>
         </Card>
         <Card>
@@ -102,7 +127,11 @@ export function Analytics() {
             <p className="font-display text-sm font-semibold text-ink-800">Lead score distribution</p>
           </CardHeader>
           <CardBody>
-            <SimpleBarChart data={data.leadScoreDistribution} />
+            {data.leadScoreDistribution.length > 0 ? (
+              <SimpleBarChart data={data.leadScoreDistribution} />
+            ) : (
+              <EmptyState title="No lead scores" description="Lead score distribution will appear when leads are scored." />
+            )}
           </CardBody>
         </Card>
       </div>
@@ -113,7 +142,11 @@ export function Analytics() {
             <p className="font-display text-sm font-semibold text-ink-800">Campaign performance</p>
           </CardHeader>
           <CardBody>
-            <PerformanceBarChart data={data.campaignPerformance} />
+            {data.campaignPerformance.length > 0 ? (
+              <PerformanceBarChart data={data.campaignPerformance} />
+            ) : (
+              <EmptyState title="No campaign performance" description="Campaign metrics will appear after campaigns run." />
+            )}
           </CardBody>
         </Card>
         <Card>
@@ -121,7 +154,11 @@ export function Analytics() {
             <p className="font-display text-sm font-semibold text-ink-800">Agent performance</p>
           </CardHeader>
           <CardBody>
-            <PerformanceBarChart data={data.agentPerformance} />
+            {data.agentPerformance.length > 0 ? (
+              <PerformanceBarChart data={data.agentPerformance} />
+            ) : (
+              <EmptyState title="No agent performance" description="Agent metrics will appear after calls are handled." />
+            )}
           </CardBody>
         </Card>
       </div>

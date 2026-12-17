@@ -4,9 +4,7 @@
 // OpenRouter (https://openrouter.ai) offers several models with
 // a ":free" suffix that cost nothing to call, within rate limits.
 // This is entirely opt-in: if OPENROUTER_API_KEY is not set, every
-// caller should fall back to the rule-based simulator in
-// simulate.js so the demo keeps working with zero setup and zero
-// internet dependency.
+// caller receives an explicit configuration error instead of generated data.
 //
 // Uses Node's built-in fetch — no extra npm package, no added cost.
 // ============================================================
@@ -38,7 +36,7 @@ async function analyzeTranscriptWithLLM(transcriptLines) {
       'Content-Type': 'application/json',
       // Optional but recommended by OpenRouter for free-tier usage:
       'HTTP-Referer': process.env.OPENROUTER_SITE_URL || 'http://localhost:5173',
-      'X-Title': 'VoiceCRM AI Demo',
+      'X-Title': 'VoiceCRM',
     },
     body: JSON.stringify({
       model: process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.1-8b-instruct:free',

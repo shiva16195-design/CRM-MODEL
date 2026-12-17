@@ -19,7 +19,7 @@ export function CallDetail() {
   const [error, setError] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [reanalyzing, setReanalyzing] = useState(false);
-  const [analysisSource, setAnalysisSource] = useState<'llm' | 'simulated' | null>(null);
+  const [analysisSource, setAnalysisSource] = useState<'llm' | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -135,7 +135,7 @@ export function CallDetail() {
             <CardBody className="space-y-4">
               {analysisSource && (
                 <p className="text-xs text-ink-400">
-                  {analysisSource === 'llm' ? 'Freshly analyzed by a live LLM (OpenRouter).' : 'Freshly re-analyzed (simulated engine).'}
+                  Freshly analyzed by a configured LLM provider.
                 </p>
               )}
               <div className="flex items-center justify-between">

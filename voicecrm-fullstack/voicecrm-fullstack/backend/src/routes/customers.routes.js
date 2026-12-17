@@ -47,15 +47,18 @@ router.post(
   '/',
   asyncHandler(async (req, res) => {
     const input = req.body || {};
+    if (!String(input.name || '').trim()) {
+      throw new ApiError('Customer name is required.', 422);
+    }
     const newCustomer = {
       id: nextId('cust'),
-      name: input.name || 'New Customer',
+      name: String(input.name).trim(),
       company: input.company || '',
       phone: input.phone || '',
       email: input.email || '',
       location: input.location || '',
       status: 'New',
-      leadScore: 50,
+      leadScore: 0,
       intent: 'Unknown',
       sentiment: 'Neutral',
       source: 'Manual',

@@ -30,14 +30,12 @@ router.post(
         conn.recordsSynced = count;
         return res.json({ ...conn, source: 'real' });
       } catch (err) {
-        console.error('HubSpot connect failed, falling back to simulated:', err.message);
+        console.error('HubSpot connect failed:', err.message);
+        throw new ApiError('Could not connect to the configured CRM provider.', 502);
       }
     }
 
-    conn.connected = true;
-    conn.lastSyncedAt = new Date().toISOString();
-    conn.recordsSynced = Math.floor(2000 + Math.random() * 4000);
-    res.json({ ...conn, source: 'simulated' });
+    throw new ApiError('CRM provider integration is not configured.', 422);
   })
 );
 
@@ -66,12 +64,12 @@ router.post(
         conn.recordsSynced = count;
         return res.json({ ...conn, source: 'real' });
       } catch (err) {
-        console.error('HubSpot sync failed, falling back to simulated:', err.message);
+        console.error('HubSpot sync failed:', err.message);
+        throw new ApiError('Could not sync the configured CRM provider.', 502);
       }
     }
 
-    conn.lastSyncedAt = new Date().toISOString();
-    res.json({ ...conn, source: 'simulated' });
+    throw new ApiError('CRM provider integration is not configured.', 422);
   })
 );
 

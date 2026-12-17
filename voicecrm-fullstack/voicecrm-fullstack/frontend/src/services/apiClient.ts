@@ -2,8 +2,7 @@
 // Real API client — talks to the free local Express backend.
 //
 // Every other service file calls `apiFetch` instead of the old
-// `resolveAfter` mock. Function names/signatures used by pages
-// are unchanged, so no component needed to be touched.
+// API function names used by pages remain unchanged.
 // ============================================================
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:4000/api';
@@ -81,7 +80,3 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   return data as T;
 }
 
-// Kept for compatibility with any lingering imports.
-export function resolveAfter<T>(data: T, ms = 0): Promise<T> {
-  return new Promise((resolve) => setTimeout(() => resolve(data), ms));
-}

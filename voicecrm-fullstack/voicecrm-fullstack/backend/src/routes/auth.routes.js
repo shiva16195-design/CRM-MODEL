@@ -9,7 +9,7 @@ const store = require('../data/store');
 const router = express.Router();
 
 function signToken(userId) {
-  return jwt.sign({ sub: userId }, process.env.JWT_SECRET || 'voicecrm-demo-secret-change-me', { expiresIn: '7d' });
+  return jwt.sign({ sub: userId }, process.env.JWT_SECRET || 'change-this-secret', { expiresIn: '7d' });
 }
 
 // POST /api/auth/login
@@ -67,8 +67,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { email } = req.body || {};
     if (!email) throw new ApiError('Email is required.', 422);
-    // Demo: no real email provider wired up (would cost money) — always report success.
-    res.json({ sent: true });
+    res.json({ sent: false, message: 'Password reset email is not configured.' });
   })
 );
 

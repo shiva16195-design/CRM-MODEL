@@ -3,7 +3,6 @@ const asyncHandler = require('../utils/asyncHandler');
 const { ApiError } = require('../utils/helpers');
 const store = require('../data/store');
 const llm = require('../utils/llm');
-const { analysisFor } = require('../utils/simulate');
 
 const router = express.Router();
 
@@ -50,8 +49,7 @@ router.get(
 
 // POST /api/calls/:id/reanalyze
 // Re-runs AI analysis on a call's transcript. Uses a real free-tier LLM
-// via OpenRouter when OPENROUTER_API_KEY is configured; otherwise falls
-// back to the zero-cost rule-based simulator so this endpoint always works.
+// via OpenRouter when OPENROUTER_API_KEY is configured.
 router.post(
   '/:id/reanalyze',
   asyncHandler(async (req, res) => {
@@ -80,8 +78,7 @@ router.post(
       }
     }
 
-    call.analysis = { ...analysisFor(call.intent, call.sentiment), followUpAt: call.analysis.followUpAt };
-    res.json({ ...call, analysisSource: 'simulated' });
+    throw new ApiError('AI analysis is not configured.', 422);
   })
 );
 

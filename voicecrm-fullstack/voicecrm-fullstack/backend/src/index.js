@@ -3,7 +3,7 @@ const express = require('express');
 const cors = require('cors');
 
 const { requireAuth } = require('./middleware/auth');
-const { DEMO_PASSWORD, users } = require('./data/store');
+const { users } = require('./data/store');
 
 const authRoutes = require('./routes/auth.routes');
 const customerRoutes = require('./routes/customers.routes');
@@ -19,7 +19,10 @@ const teamRoutes = require('./routes/team.routes');
 
 const app = express();
 
-const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',').map((s) => s.trim());
+const allowedOrigins = (
+  process.env.CORS_ORIGIN ||
+  'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174'
+).split(',').map((s) => s.trim());
 app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json());
 
@@ -54,5 +57,5 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
 const PORT = process.env.PORT || 4000;
 app.listen(PORT, () => {
   console.log(`\nVoiceCRM AI backend running at http://localhost:${PORT}`);
-  console.log(`Demo login  ->  email: ${users[0].email}  password: ${DEMO_PASSWORD}\n`);
+  console.log(`Accounts and data start empty; create an account through the signup page.\n`);
 });

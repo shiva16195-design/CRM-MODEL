@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardBody } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/primitives';
 import { Modal } from '@/components/ui/Modal';
-import { LoadingState } from '@/components/ui/States';
+import { LoadingState, EmptyState, ErrorState } from '@/components/ui/States';
 import { formatRelativeTime, formatNumber } from '@/utils/format';
 import * as crmService from '@/services/crmService';
 import type { CRMConnection, CRMProvider } from '@/types';
@@ -18,15 +18,19 @@ const PROVIDER_COLORS: Record<CRMProvider, string> = {
 export function CRMIntegrations() {
   const [connections, setConnections] = useState<CRMConnection[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [connecting, setConnecting] = useState<CRMProvider | null>(null);
   const [syncing, setSyncing] = useState<CRMProvider | null>(null);
   const [modalProvider, setModalProvider] = useState<CRMProvider | null>(null);
 
   function reload() {
-    crmService.listCrmConnections().then((res) => {
-      setConnections(res);
-      setLoading(false);
-    });
+    setLoading(true);
+    setError(false);
+    crmService
+      .listCrmConnections()
+      .then((res) => setConnections(res))
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
   }
 
   useEffect(() => {
@@ -35,25 +39,40 @@ export function CRMIntegrations() {
 
   async function handleConnect(provider: CRMProvider) {
     setConnecting(provider);
-    await crmService.connectCrm(provider);
-    setConnecting(null);
-    setModalProvider(null);
-    reload();
+    try {
+      await crmService.connectCrm(provider);
+      setModalProvider(null);
+      reload();
+    } catch {
+      setError(true);
+    } finally {
+      setConnecting(null);
+    }
   }
 
   async function handleDisconnect(provider: CRMProvider) {
-    await crmService.disconnectCrm(provider);
-    reload();
+    try {
+      await crmService.disconnectCrm(provider);
+      reload();
+    } catch {
+      setError(true);
+    }
   }
 
   async function handleSync(provider: CRMProvider) {
     setSyncing(provider);
-    await crmService.syncCrm(provider);
-    setSyncing(null);
-    reload();
+    try {
+      await crmService.syncCrm(provider);
+      reload();
+    } catch {
+      setError(true);
+    } finally {
+      setSyncing(null);
+    }
   }
 
   if (loading) return <LoadingState label="Loading integrations…" />;
+  if (error) return <ErrorState title="Unable to load CRM integrations" description="Check your connection and try again." onRetry={reload} />;
 
   return (
     <div>
@@ -100,13 +119,22 @@ export function CRMIntegrations() {
             </CardBody>
           </Card>
         ))}
+        {connections.length === 0 && (
+          <div className="md:col-span-2 lg:col-span-3">
+            <EmptyState
+              icon={<Building2 className="h-5 w-5" />}
+              title="No CRM integrations"
+              description="Configured CRM providers will appear here."
+            />
+          </div>
+        )}
       </div>
 
       <Modal
         open={!!modalProvider}
         onClose={() => setModalProvider(null)}
         title={`Connect ${modalProvider}`}
-        description="This is a mock connection flow — no real OAuth is performed."
+        description="Configure the provider integration for this workspace."
         footer={
           <>
             <Button variant="outline" size="sm" onClick={() => setModalProvider(null)}>

@@ -35,8 +35,10 @@ export function CreateCampaign() {
   const [maxConcurrent, setMaxConcurrent] = useState(10);
 
   useEffect(() => {
-    agentService.listAgents().then(setAgents);
-    customerService.listCustomers().then(setCustomers);
+    let active = true;
+    agentService.listAgents().then((items) => active && setAgents(items)).catch(() => active && setAgents([]));
+    customerService.listCustomers().then((items) => active && setCustomers(items)).catch(() => active && setCustomers([]));
+    return () => { active = false; };
   }, []);
 
   const filteredCustomers = customers.filter((c) => statusFilter === 'All' || c.status === statusFilter);

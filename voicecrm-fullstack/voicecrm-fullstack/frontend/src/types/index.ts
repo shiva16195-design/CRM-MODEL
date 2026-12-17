@@ -1,8 +1,6 @@
 // ============================================================
 // VoiceCRM AI — shared domain types
-// These mirror the shape the future backend API is expected to
-// return, so mock services and real services can be swapped
-// without touching components.
+// These mirror the shape returned by the real backend API.
 // ============================================================
 
 export type Role = 'Admin' | 'Manager' | 'Agent';

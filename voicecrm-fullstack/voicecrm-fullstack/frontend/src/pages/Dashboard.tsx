@@ -7,36 +7,75 @@ import { Card, CardBody, CardHeader, Button } from '@/components/ui/primitives';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { CallsOverTimeChart, DistributionDonut, SimpleBarChart } from '@/components/domain/AnalyticsCharts';
 import { RecentCallRow } from '@/components/domain/EntityCards';
-import { LoadingState } from '@/components/ui/States';
+import { EmptyState } from '@/components/ui/States';
 import { useAuth } from '@/hooks/useAuth';
 import { formatNumber, formatRelativeTime } from '@/utils/format';
 import * as analyticsService from '@/services/analyticsService';
 import * as campaignService from '@/services/campaignService';
 import * as callService from '@/services/callService';
+import * as customerService from '@/services/customerService';
+import * as followUpService from '@/services/followUpService';
 import type { AnalyticsData, Call, Campaign } from '@/types';
 
 export function Dashboard() {
   const { user } = useAuth();
-  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsData>({
+    totalCalls: 0,
+    successfulCalls: 0,
+    interestedLeads: 0,
+    conversionRate: 0,
+    avgCallDurationSec: 0,
+    humanTransferRate: 0,
+    followUpRate: 0,
+    callsOverTime: [],
+    intentDistribution: [],
+    sentimentDistribution: [],
+    campaignPerformance: [],
+    agentPerformance: [],
+    leadScoreDistribution: [],
+  });
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [recentCalls, setRecentCalls] = useState<Call[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [customers, setCustomers] = useState<{ status: string }[]>([]);
+  const [followUpsDue, setFollowUpsDue] = useState(0);
 
   useEffect(() => {
-    Promise.all([analyticsService.getAnalytics(), campaignService.listCampaigns(), callService.listRecentCalls(6)]).then(
-      ([a, c, calls]) => {
-        setAnalytics(a);
-        setCampaigns(c.filter((camp) => camp.status === 'Running' || camp.status === 'Scheduled').slice(0, 4));
-        setRecentCalls(calls);
-        setLoading(false);
+    let active = true;
+
+    Promise.allSettled([
+      analyticsService.getAnalytics(),
+      campaignService.listCampaigns(),
+      callService.listRecentCalls(6),
+      customerService.listCustomers(),
+      followUpService.listFollowUps(),
+    ]).then((results) => {
+      if (!active) return;
+
+      if (results[0].status === 'fulfilled') setAnalytics(results[0].value);
+      if (results[1].status === 'fulfilled') {
+        setCampaigns(results[1].value.filter((camp) => camp.status === 'Running' || camp.status === 'Scheduled').slice(0, 4));
       }
-    );
+      if (results[2].status === 'fulfilled') setRecentCalls(results[2].value);
+      if (results[3].status === 'fulfilled') setCustomers(results[3].value);
+      if (results[4].status === 'fulfilled') {
+        const due = results[4].value.filter((item) => item.status === 'Due' || item.status === 'Upcoming').length;
+        setFollowUpsDue(due);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-
-  if (loading || !analytics) return <LoadingState label="Loading your dashboard…" />;
+  const activeLeads = customers.filter((customer) => customer.status !== 'Converted' && customer.status !== 'Not Interested').length;
+  const callsToday = recentCalls.filter((call) => {
+    const callDate = new Date(call.date);
+    const today = new Date();
+    return callDate.toDateString() === today.toDateString();
+  }).length;
 
   return (
     <div>
@@ -52,12 +91,12 @@ export function Dashboard() {
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Total Customers" value={formatNumber(12480)} trend={12.4} icon={<Users className="h-4 w-4" />} />
-        <StatCard label="Active Leads" value={formatNumber(3240)} trend={5.1} icon={<UserCheck className="h-4 w-4" />} />
-        <StatCard label="Calls Today" value={formatNumber(842)} trend={8.2} icon={<PhoneCall className="h-4 w-4" />} />
-        <StatCard label="Successful Calls" value={formatNumber(586)} trend={6.7} icon={<TrendingUp className="h-4 w-4" />} />
-        <StatCard label="Interested Leads" value={formatNumber(186)} trend={-2.3} icon={<Users className="h-4 w-4" />} />
-        <StatCard label="Follow-ups Due" value={formatNumber(42)} trend={3.4} icon={<CalendarClock className="h-4 w-4" />} />
+        <StatCard label="Total Customers" value={formatNumber(customers.length)} icon={<Users className="h-4 w-4" />} />
+        <StatCard label="Active Leads" value={formatNumber(activeLeads)} icon={<UserCheck className="h-4 w-4" />} />
+        <StatCard label="Calls Today" value={formatNumber(callsToday)} icon={<PhoneCall className="h-4 w-4" />} />
+        <StatCard label="Successful Calls" value={formatNumber(analytics.successfulCalls)} icon={<TrendingUp className="h-4 w-4" />} />
+        <StatCard label="Interested Leads" value={formatNumber(analytics.interestedLeads)} icon={<Users className="h-4 w-4" />} />
+        <StatCard label="Follow-ups Due" value={formatNumber(followUpsDue)} icon={<CalendarClock className="h-4 w-4" />} />
       </div>
 
       {/* Charts */}
@@ -68,7 +107,11 @@ export function Dashboard() {
             <span className="text-xs text-ink-400">Last 14 days</span>
           </CardHeader>
           <CardBody>
-            <CallsOverTimeChart data={analytics.callsOverTime} />
+            {analytics.callsOverTime.length > 0 ? (
+              <CallsOverTimeChart data={analytics.callsOverTime} />
+            ) : (
+              <EmptyState title="No call activity yet" description="Call activity and trends will appear here." />
+            )}
           </CardBody>
         </Card>
         <Card>
@@ -76,14 +119,20 @@ export function Dashboard() {
             <p className="font-display text-sm font-semibold text-ink-800">Call outcome</p>
           </CardHeader>
           <CardBody>
-            <DistributionDonut data={analytics.sentimentDistribution} />
-            <div className="mt-2 flex justify-center gap-4 text-xs">
-              {analytics.sentimentDistribution.map((d) => (
-                <span key={d.label} className="text-ink-500">
-                  {d.label} <span className="font-semibold text-ink-800">{d.value}%</span>
-                </span>
-              ))}
-            </div>
+            {analytics.sentimentDistribution.length > 0 ? (
+              <>
+                <DistributionDonut data={analytics.sentimentDistribution} />
+                <div className="mt-2 flex justify-center gap-4 text-xs">
+                  {analytics.sentimentDistribution.map((d) => (
+                    <span key={d.label} className="text-ink-500">
+                      {d.label} <span className="font-semibold text-ink-800">{d.value}%</span>
+                    </span>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <EmptyState title="No call outcomes" description="Completed call outcomes will appear here." />
+            )}
           </CardBody>
         </Card>
       </div>
@@ -94,7 +143,11 @@ export function Dashboard() {
             <p className="font-display text-sm font-semibold text-ink-800">Lead intent distribution</p>
           </CardHeader>
           <CardBody>
-            <SimpleBarChart data={analytics.intentDistribution} />
+            {analytics.intentDistribution.length > 0 ? (
+              <SimpleBarChart data={analytics.intentDistribution} />
+            ) : (
+              <EmptyState title="No lead intent data" description="Customer intent data will appear after calls are recorded." />
+            )}
           </CardBody>
         </Card>
         <Card>
@@ -102,7 +155,11 @@ export function Dashboard() {
             <p className="font-display text-sm font-semibold text-ink-800">Sentiment distribution</p>
           </CardHeader>
           <CardBody>
-            <SimpleBarChart data={analytics.sentimentDistribution} />
+            {analytics.sentimentDistribution.length > 0 ? (
+              <SimpleBarChart data={analytics.sentimentDistribution} />
+            ) : (
+              <EmptyState title="No sentiment data" description="Sentiment insights will appear after calls are recorded." />
+            )}
           </CardBody>
         </Card>
       </div>
@@ -144,6 +201,21 @@ export function Dashboard() {
                   </td>
                 </tr>
               ))}
+              {campaigns.length === 0 && (
+                <tr>
+                  <td colSpan={7}>
+                    <EmptyState
+                      title="No active campaigns"
+                      description="Create a campaign to start organizing your outreach."
+                      action={
+                        <Link to="/campaigns/new">
+                          <Button size="sm">Create Campaign</Button>
+                        </Link>
+                      }
+                    />
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -161,6 +233,12 @@ export function Dashboard() {
           {recentCalls.map((c) => (
             <RecentCallRow key={c.id} customerName={c.customerName} agentName={c.agentName} status={c.status} when={formatRelativeTime(c.date)} />
           ))}
+          {recentCalls.length === 0 && (
+            <EmptyState
+              title="No recent calls"
+              description="Recent call activity will appear here once calls are recorded."
+            />
+          )}
         </CardBody>
       </Card>
     </div>

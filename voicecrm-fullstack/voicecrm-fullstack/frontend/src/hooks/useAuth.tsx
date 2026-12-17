@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import type { User } from '@/types';
 import * as authService from '@/services/authService';
-import { currentUser } from '@/data/mockData';
 
 interface AuthContextValue {
   user: User | null;
@@ -16,7 +15,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     const session = authService.getStoredSession();
@@ -52,5 +51,4 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-// Convenience fallback used purely for display purposes in mock UI
-export const fallbackUser = currentUser;
+export const fallbackUser = null;

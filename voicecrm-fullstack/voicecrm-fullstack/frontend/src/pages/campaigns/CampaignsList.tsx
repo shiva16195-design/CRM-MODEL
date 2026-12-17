@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Megaphone, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/primitives';
-import { LoadingState, EmptyState } from '@/components/ui/States';
+import { LoadingState, EmptyState, ErrorState } from '@/components/ui/States';
 import { CampaignCard } from '@/components/domain/EntityCards';
 import { FilterDropdown, SearchBar } from '@/components/ui/SearchBar';
 import * as campaignService from '@/services/campaignService';
@@ -13,14 +13,20 @@ export function CampaignsList() {
   const navigate = useNavigate();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
   useEffect(() => {
-    campaignService.listCampaigns().then((c) => {
-      setCampaigns(c);
-      setLoading(false);
-    });
+    let active = true;
+    setLoading(true);
+    setError(false);
+    campaignService
+      .listCampaigns()
+      .then((c) => active && setCampaigns(c))
+      .catch(() => active && setError(true))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
   }, []);
 
   const filtered = campaigns.filter(
@@ -52,6 +58,8 @@ export function CampaignsList() {
 
       {loading ? (
         <LoadingState label="Loading campaigns…" />
+      ) : error ? (
+        <ErrorState title="Unable to load campaigns" description="The server did not return the campaign list." onRetry={() => window.location.reload()} />
       ) : filtered.length === 0 ? (
         <EmptyState icon={<Megaphone className="h-5 w-5" />} title="No campaigns created yet" description="Create a campaign to start calling your leads with an AI agent." />
       ) : (

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Bot, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/primitives';
-import { LoadingState, EmptyState } from '@/components/ui/States';
+import { LoadingState, EmptyState, ErrorState } from '@/components/ui/States';
 import { AgentCard } from '@/components/domain/EntityCards';
 import { FilterDropdown } from '@/components/ui/SearchBar';
 import * as agentService from '@/services/agentService';
@@ -13,13 +13,19 @@ export function AgentsList() {
   const navigate = useNavigate();
   const [agents, setAgents] = useState<AIAgent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [statusFilter, setStatusFilter] = useState('All');
 
   useEffect(() => {
-    agentService.listAgents().then((a) => {
-      setAgents(a);
-      setLoading(false);
-    });
+    let active = true;
+    setLoading(true);
+    setError(false);
+    agentService
+      .listAgents()
+      .then((a) => active && setAgents(a))
+      .catch(() => active && setError(true))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
   }, []);
 
   const filtered = agents.filter((a) => statusFilter === 'All' || a.status === statusFilter);
@@ -43,6 +49,8 @@ export function AgentsList() {
 
       {loading ? (
         <LoadingState label="Loading agents…" />
+      ) : error ? (
+        <ErrorState title="Unable to load AI agents" description="The server did not return the agent list." onRetry={() => window.location.reload()} />
       ) : filtered.length === 0 ? (
         <EmptyState
           icon={<Bot className="h-5 w-5" />}
