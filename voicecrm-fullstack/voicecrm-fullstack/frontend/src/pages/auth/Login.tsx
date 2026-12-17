@@ -17,13 +17,14 @@ export function Login() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (!email || !password) {
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail || !password) {
       setError('Enter your email and password to continue.');
       return;
     }
     setLoading(true);
     try {
-      await login(email, password, rememberMe);
+      await login(normalizedEmail, password, rememberMe);
       navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to sign in.');

@@ -19,7 +19,8 @@ export function Signup() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (!fullName || !companyName || !email || !password) {
+    const normalizedEmail = email.trim();
+    if (!fullName.trim() || !companyName.trim() || !normalizedEmail || !password) {
       setError('Please fill in every field to create your account.');
       return;
     }
@@ -33,7 +34,7 @@ export function Signup() {
     }
     setLoading(true);
     try {
-      await signup(fullName, companyName, email, password);
+      await signup(fullName.trim(), companyName.trim(), normalizedEmail, password);
       navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create account.');

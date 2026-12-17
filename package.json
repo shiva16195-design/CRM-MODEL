@@ -1,0 +1,10 @@
+{
+  "name": "crm-model",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:frontend": "npm --prefix voicecrm-fullstack/voicecrm-fullstack/frontend run dev",
+    "dev:backend": "npm --prefix voicecrm-fullstack/voicecrm-fullstack/backend run dev",
+    "build": "npm --prefix voicecrm-fullstack/voicecrm-fullstack/frontend run build"
+  }
+}

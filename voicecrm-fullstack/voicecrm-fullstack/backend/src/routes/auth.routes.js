@@ -5,6 +5,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const { ApiError, nextId } = require('../utils/helpers');
 const { requireAuth } = require('../middleware/auth');
 const store = require('../data/store');
+const database = require('../data/database');
 
 const router = express.Router();
 
@@ -16,10 +17,11 @@ function signToken(userId) {
 router.post(
   '/login',
   asyncHandler(async (req, res) => {
-    const { email, password } = req.body || {};
+    const email = database.normalizeEmail(req.body?.email);
+    const password = req.body?.password;
     if (!email || !password) throw new ApiError('Email and password are required.', 422);
 
-    const user = store.users.find((u) => u.email.toLowerCase() === String(email).toLowerCase());
+    const user = database.findUserByEmail(email);
     if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
       throw new ApiError('Incorrect email or password.', 401);
     }
@@ -33,15 +35,17 @@ router.post(
 router.post(
   '/signup',
   asyncHandler(async (req, res) => {
-    const { fullName, companyName, email, password } = req.body || {};
+    const { fullName, companyName, password } = req.body || {};
+    const email = database.normalizeEmail(req.body?.email);
     if (!fullName || !email || !password) throw new ApiError('Full name, email, and password are required.', 422);
-    if (store.users.some((u) => u.email.toLowerCase() === String(email).toLowerCase())) {
+    if (database.findUserByEmail(email)) {
       throw new ApiError('An account with that email already exists.', 409);
     }
 
     let companyId = 'company-1';
     if (companyName) {
       const company = { id: nextId('company'), name: companyName, industry: 'General', plan: 'Starter', timezone: 'Asia/Kolkata' };
+      database.createCompany(company);
       store.companies.push(company);
       companyId = company.id;
     }
@@ -54,6 +58,7 @@ router.post(
       role: 'Admin',
       companyId,
     };
+    database.createUser(user);
     store.users.push(user);
 
     const token = signToken(user.id);
@@ -76,7 +81,7 @@ router.get(
   '/me',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const user = store.users.find((u) => u.id === req.userId);
+    const user = database.findUserById(req.userId);
     if (!user) throw new ApiError('User not found.', 404);
     res.json({ user: store.toPublicUser(user) });
   })

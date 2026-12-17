@@ -1,6 +1,7 @@
 // In-memory application store.
 // All collections start empty and are populated only through real user/API actions.
 const { nextId } = require('../utils/helpers');
+const database = require('./database');
 
 const agents = [];
 const campaigns = [];
@@ -26,7 +27,7 @@ const notifications = [];
 const crmConnections = [];
 const teamMembers = [];
 const companies = [];
-const users = [];
+const users = database.listUsers();
 
 function toPublicUser(user) {
   return {
