@@ -24,7 +24,12 @@ router.post(
 
     if (supabaseConfig.isConfigured()) {
       const { data, error } = await supabaseConfig.supabase.auth.signInWithPassword({ email, password });
-      if (error) throw new ApiError('Incorrect email or password.', 401);
+      if (error) {
+        const message = error.message?.toLowerCase().includes('invalid login')
+          ? 'No matching account was found, or the email/password is incorrect. Create an account or verify the credentials.'
+          : error.message || 'Unable to sign in.';
+        throw new ApiError(message, 401);
+      }
       if (!data?.user) throw new ApiError('Unable to verify your account.', 401);
       const publicUser = {
         id: data.user.id,

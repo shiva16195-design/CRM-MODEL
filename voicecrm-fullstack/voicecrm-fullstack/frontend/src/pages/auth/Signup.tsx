@@ -48,7 +48,7 @@ export function Signup() {
       <h1 className="font-display text-2xl font-semibold text-ink-900">Create your account</h1>
       <p className="mt-1.5 text-sm text-ink-500">Start building AI voice campaigns in minutes.</p>
 
-      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-7 space-y-4" autoComplete="off">
         {error && <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-600">{error}</p>}
 
         <div>

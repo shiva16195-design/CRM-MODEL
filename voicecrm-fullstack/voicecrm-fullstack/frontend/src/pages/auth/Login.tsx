@@ -38,7 +38,7 @@ export function Login() {
       <h1 className="font-display text-2xl font-semibold text-ink-900">Welcome back</h1>
       <p className="mt-1.5 text-sm text-ink-500">Sign in to manage your AI voice campaigns.</p>
 
-      <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-7 space-y-4" autoComplete="off">
         {error && <p className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger-600">{error}</p>}
 
         <div>
@@ -49,7 +49,8 @@ export function Login() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@company.com"
             className="w-full rounded-lg border border-ink-200 px-3.5 py-2.5 text-sm focus:border-signal-400"
-            autoComplete="email"
+            name="login-email"
+            autoComplete="off"
           />
         </div>
 
@@ -67,7 +68,8 @@ export function Login() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
               className="w-full rounded-lg border border-ink-200 px-3.5 py-2.5 pr-10 text-sm focus:border-signal-400"
-              autoComplete="current-password"
+              name="login-password"
+              autoComplete="new-password"
             />
             <button
               type="button"
